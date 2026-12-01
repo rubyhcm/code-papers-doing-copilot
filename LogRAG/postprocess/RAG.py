@@ -1,4 +1,35 @@
 import os
+import sqlite3
+import sys
+
+
+def _probe_sqlite_fts5(db_api):
+    connection = db_api.connect(":memory:")
+    try:
+        connection.execute("CREATE VIRTUAL TABLE fts5_probe USING fts5(value)")
+    finally:
+        connection.close()
+
+
+try:
+    _probe_sqlite_fts5(sqlite3)
+except sqlite3.OperationalError as sqlite_error:
+    if "no such module: fts5" not in str(sqlite_error).lower():
+        raise
+    try:
+        import pysqlite3
+    except ImportError as import_error:
+        raise RuntimeError(
+            "SQLite lacks FTS5; install pysqlite3-binary before using Chroma."
+        ) from import_error
+    try:
+        _probe_sqlite_fts5(pysqlite3)
+    except pysqlite3.OperationalError as fallback_error:
+        raise RuntimeError(
+            "The pysqlite3 fallback does not provide SQLite FTS5 support."
+        ) from fallback_error
+    sys.modules["sqlite3"] = pysqlite3
+
 from transformers import AutoModelForCausalLM, AutoTokenizer, pipeline
 from langchain.prompts import PromptTemplate
 from langchain_community.llms import HuggingFacePipeline
@@ -219,7 +250,8 @@ class RAGPostProcessor:
     def get_normal_log_entries(self):
         # get normal log entries from self.train_data_path
         train_df = pd.read_csv(self.train_data_path)
-        train_df = train_df[train_df['Label'] == '-']
+        labels = train_df["Label"].astype(str).str.strip().str.lower()
+        train_df = train_df[labels.isin({"-", "normal", "success", "0"})]
         normal_log_entries = train_df['EventTemplate'].unique().tolist()
         return normal_log_entries
 

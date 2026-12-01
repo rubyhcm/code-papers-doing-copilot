@@ -75,6 +75,27 @@ class RAGBackendTests(unittest.TestCase):
         self.assertEqual(processor.model_activity["embedded_documents"], 1)
         self.assertEqual(from_texts.call_args.kwargs["texts"], ["normal template"])
 
+    def test_normal_log_entries_accept_shared_protocol_labels(self):
+        processor = object.__new__(RAG.RAGPostProcessor)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            train_csv = Path(temporary_directory) / "train.csv"
+            train_csv.write_text(
+                "Label,EventTemplate\n"
+                "Normal,normal template\n"
+                "Anomaly,anomaly template\n"
+                "-,dash normal template\n"
+                "0,zero normal template\n",
+                encoding="utf-8",
+            )
+            processor.train_data_path = str(train_csv)
+
+            normal_templates = processor.get_normal_log_entries()
+
+        self.assertEqual(
+            set(normal_templates),
+            {"normal template", "dash normal template", "zero normal template"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

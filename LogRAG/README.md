@@ -166,6 +166,11 @@ attach the checkpoint as a Kaggle input; the notebook will copy it into the
 expected directory. GitHub and Hugging Face downloads require Kaggle Internet
 access.
 
+The Kaggle requirements include `pysqlite3-binary` for SQLite builds without
+FTS5. For recovery after a run has already saved `model.tar`, set
+`DEEPSVDD_MODEL_PATH` in the notebook to that checkpoint to rerun validation and
+test RAG without repeating the 50-epoch training.
+
 Install the Kaggle-specific requirements without replacing Kaggle's
 CUDA-enabled PyTorch. The Kaggle profile uses LangChain 0.3.x, Chroma 0.5.23,
 and NumPy 2.x to support Python 3.13 and Kaggle's preinstalled Pandas. The older

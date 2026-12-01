@@ -1,10 +1,13 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
+import main_shared
 from shared_benchmark import evaluate_bgl_windows, prepare_bgl_splits
 
 
@@ -46,6 +49,38 @@ class SharedBGLBenchmarkTests(unittest.TestCase):
 
     def tearDown(self):
         self.temporary_directory.cleanup()
+
+    def test_existing_deepsvdd_checkpoint_skips_training(self):
+        checkpoint = self.root / "model.tar"
+        checkpoint.write_bytes(b"saved model")
+
+        with patch.dict(
+            os.environ,
+            {"LOGRAG_DEEPSVDD_MODEL_PATH": str(checkpoint)},
+        ):
+            with patch.object(main_shared.legacy_main, "train_deepsvdd") as train:
+                model_path = main_shared._resolve_deepsvdd_model(
+                    self.structured_csv
+                )
+
+        self.assertEqual(model_path, str(checkpoint))
+        train.assert_not_called()
+
+    def test_existing_deepsvdd_checkpoint_skips_training(self):
+        checkpoint = self.root / "model.tar"
+        checkpoint.write_bytes(b"saved model")
+
+        with patch.dict(
+            os.environ,
+            {"LOGRAG_DEEPSVDD_MODEL_PATH": str(checkpoint)},
+        ):
+            with patch.object(main_shared.legacy_main, "train_deepsvdd") as train:
+                model_path = main_shared._resolve_deepsvdd_model(
+                    self.structured_csv
+                )
+
+        self.assertEqual(model_path, str(checkpoint))
+        train.assert_not_called()
 
     def test_splits_and_window_predictions_match_protocol_ids(self):
         paths = prepare_bgl_splits(

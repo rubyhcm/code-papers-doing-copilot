@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,19 @@ import torch
 import main as legacy_main
 from postprocess import RAG
 from shared_benchmark import evaluate_bgl_windows, prepare_bgl_splits
+
+
+def _resolve_deepsvdd_model(train_csv: Path) -> str:
+    checkpoint = os.environ.get("LOGRAG_DEEPSVDD_MODEL_PATH", "").strip()
+    if not checkpoint:
+        return legacy_main.train_deepsvdd(str(train_csv))
+    checkpoint_path = Path(checkpoint).expanduser()
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(
+            f"DeepSVDD checkpoint not found: {checkpoint_path}"
+        )
+    legacy_main.logger.info("Reusing DeepSVDD checkpoint: %s", checkpoint_path)
+    return str(checkpoint_path)
 
 
 def main() -> int:
@@ -44,7 +58,7 @@ def main() -> int:
     )
 
     train_csv = split_paths["train"]
-    model_path = legacy_main.train_deepsvdd(str(train_csv))
+    model_path = _resolve_deepsvdd_model(train_csv)
     results = {
         "protocol_version": json.loads(
             (Path(configs["protocol_dir"]) / "manifest.json").read_text(
