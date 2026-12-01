@@ -167,7 +167,9 @@ expected directory. GitHub and Hugging Face downloads require Kaggle Internet
 access.
 
 Install the Kaggle-specific requirements without replacing Kaggle's
-CUDA-enabled PyTorch:
+CUDA-enabled PyTorch. The Kaggle profile uses Chroma 0.5.23 and NumPy 2.x;
+Chroma 0.5.5 forced NumPy below 2 and conflicted with Kaggle's preinstalled
+Pandas binary.
 
 ```bash
 pip install -r requirements-kaggle.txt
