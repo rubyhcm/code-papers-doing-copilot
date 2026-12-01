@@ -167,9 +167,10 @@ expected directory. GitHub and Hugging Face downloads require Kaggle Internet
 access.
 
 Install the Kaggle-specific requirements without replacing Kaggle's
-CUDA-enabled PyTorch. The Kaggle profile uses Chroma 0.5.23 and NumPy 2.x;
-Chroma 0.5.5 forced NumPy below 2 and conflicted with Kaggle's preinstalled
-Pandas binary.
+CUDA-enabled PyTorch. The Kaggle profile uses LangChain 0.3.x, Chroma 0.5.23,
+and NumPy 2.x to support Python 3.13 and Kaggle's preinstalled Pandas. The older
+LangChain 0.2.14 requires NumPy below 2 on Python 3.12+, which cannot resolve
+with NumPy 2 on Kaggle Python 3.13.
 
 ```bash
 pip install -r requirements-kaggle.txt
