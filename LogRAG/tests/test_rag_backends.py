@@ -21,6 +21,31 @@ class RAGBackendTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No JSON object"):
             RAG.RAGPostProcessor._parse_json_object("No structured answer.")
 
+    def test_model_response_parses_explicit_prose_classification(self):
+        parsed, response_format = RAG.RAGPostProcessor._parse_model_response(
+            "Therefore, we can classify the input log template as normal. "
+            "The template matches known normal logs."
+        )
+
+        self.assertEqual(parsed["is_anomaly"], 0)
+        self.assertIn("classify the input log template as normal", parsed["reason"])
+        self.assertEqual(response_format, "explicit_text")
+
+    def test_model_response_rejects_conflicting_prose_classifications(self):
+        with self.assertRaisesRegex(ValueError, "No JSON object"):
+            RAG.RAGPostProcessor._parse_model_response(
+                "Classify the input log template as normal. "
+                "The final classification is anomalous."
+            )
+
+    def test_model_response_normalizes_json_string_label(self):
+        parsed, response_format = RAG.RAGPostProcessor._parse_model_response(
+            '{"is_anomaly": "1", "reason": "error template"}'
+        )
+
+        self.assertEqual(parsed["is_anomaly"], 1)
+        self.assertEqual(response_format, "json")
+
     def test_ollama_chat_uses_configured_model_and_server(self):
         processor = object.__new__(RAG.RAGPostProcessor)
         processor.llm_backend = "ollama"

@@ -72,5 +72,5 @@ Perform the following steps to check whether the input log template is abnormal:
    - In the log template, the parameters are replaced by <*>, so you should never consider <*> and missing values as the reason for abnormal log.
 
 NOTE: Provide a high-confidence binary classification: 0 for normal and 1 for anomaly. You should generate reasons for your judgment.
-Output format: Return back in JSON format, including keys: is_anomaly, reason: describes why the log is normal or abnormal.
+Return exactly one JSON object and no surrounding text. The is_anomaly value must be numeric 0 or 1. Keep the reason to one concise sentence.
 Answer:"""

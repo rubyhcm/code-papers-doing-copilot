@@ -192,8 +192,10 @@ consume Kaggle storage/GPU runtime.
 
 The Ollama request uses prompt-based JSON output instead of constrained
 `format: "json"` because the Kaggle Ollama runtime returned a sampler
-initialization error for that mode; the pipeline still parses and repairs
-non-JSON model output.
+initialization error for that mode. The parser accepts JSON or one explicit,
+unambiguous normal/anomaly classification in prose, records prose fallbacks in
+`model_activity.prose_classifications`, and still fails on missing or
+conflicting classifications.
 
 If switching to OpenAI, supply the key as a Kaggle Secret; never put
 credentials in this repository. Then set:

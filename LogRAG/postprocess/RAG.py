@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import sys
 
@@ -83,6 +84,7 @@ class RAGPostProcessor:
             "embedded_documents": 0,
             "chat_queries": 0,
             "json_repair_queries": 0,
+            "prose_classifications": 0,
         }
 
     def _import_prompt(self, prompt_name):
@@ -106,6 +108,70 @@ class RAGPostProcessor:
         raise ValueError(
             "No JSON object with is_anomaly found in chat model response"
         )
+
+    @staticmethod
+    def _parse_explicit_text_classification(content):
+        patterns = (
+            re.compile(
+                r"\bclassif(?:y|ies|ied)\b.{0,160}?\bas\s+"
+                r"(normal|anomal(?:y|ous))\b",
+                re.IGNORECASE,
+            ),
+            re.compile(
+                r"\bclassification\b[^.!?\n]{0,80}\b(?:is|as|:)\s*"
+                r"(normal|anomal(?:y|ous))\b",
+                re.IGNORECASE,
+            ),
+            re.compile(
+                r"\b(?:input\s+)?log\s+template\s+is\s+"
+                r"(normal|anomal(?:y|ous))\b",
+                re.IGNORECASE,
+            ),
+        )
+        decisions = []
+        for pattern in patterns:
+            for match in pattern.finditer(content):
+                label = 0 if match.group(1).lower() == "normal" else 1
+                decisions.append((label, match.group(0)))
+
+        labels = {label for label, _ in decisions}
+        if len(labels) != 1:
+            return None
+
+        label = labels.pop()
+        reason = next(
+            text for candidate, text in reversed(decisions) if candidate == label
+        )
+        return {"is_anomaly": label, "reason": reason}
+
+    @classmethod
+    def _parse_model_response(cls, content):
+        try:
+            result = cls._parse_json_object(content)
+            response_format = "json"
+        except ValueError as json_error:
+            result = cls._parse_explicit_text_classification(content)
+            if result is None:
+                raise json_error
+            response_format = "explicit_text"
+
+        is_anomaly = result.get("is_anomaly")
+        if isinstance(is_anomaly, bool):
+            is_anomaly = int(is_anomaly)
+        elif isinstance(is_anomaly, str) and is_anomaly.strip() in {"0", "1"}:
+            is_anomaly = int(is_anomaly.strip())
+        if not isinstance(is_anomaly, int) or is_anomaly not in {0, 1}:
+            raise ValueError("is_anomaly must be either 0 (normal) or 1 (anomaly)")
+
+        reason = result.get("reason")
+        if reason is None:
+            reason = "No reason provided by chat model"
+        elif not isinstance(reason, str):
+            reason = str(reason)
+        return {
+            "is_anomaly": is_anomaly,
+            "reason": reason,
+        }, response_format
 
     def get_llm(self, llm_name):
         if self.llm_backend == "openai":
@@ -299,24 +365,31 @@ class RAGPostProcessor:
             
             content = answer['result']
             try:
-                result = self._parse_json_object(content)
+                result, response_format = self._parse_model_response(content)
             except ValueError as error:
                 self.logger.info('---begin---')
                 self.logger.info(error)
                 self.logger.info(content)
                 self.logger.info('---end-----')
-                prompt = "Please keep only the Json part of the following content, and fill the is_anomaly into the \'is_anomaly\', \
-                fill the reason into the \'reason\' field of the json. The returned content only needs a string in json format, Input:\n\n"
+                prompt = (
+                    "Convert the final classification in the text below into "
+                    "exactly one JSON object. Use numeric 0 for normal and 1 "
+                    "for anomaly, include a concise reason, and return no "
+                    "other text.\n\nText:\n"
+                )
                 prompt_content = prompt + content      
                 content = self.ask_ChatGPT(prompt_content)
                 self.logger.info("regenerate: "  + content)
-                result = self._parse_json_object(content)
+                result, response_format = self._parse_model_response(content)
+            if response_format == "explicit_text":
+                self.model_activity["prose_classifications"] += 1
+                self.logger.warning(
+                    "Chat model returned prose; accepted its explicit, "
+                    "unambiguous classification."
+                )
             # 提取is_anomaly和reason
             is_anomaly = result['is_anomaly']
-            try:
-                reason = result['reason']
-            except:
-                reason = "None"
+            reason = result["reason"]
             # 将数据追加到DataFrame
             df_result = pd.concat([ df_result, 
                                     pd.DataFrame({
